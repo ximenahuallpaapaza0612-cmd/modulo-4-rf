@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard de Ratios Financieros</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #F4F1EA; color: #2C2C2A; margin: 0; padding: 24px; }
+  .container { max-width: 1300px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; background: #fff; border: 0.5px solid #D3D1C7; border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; }
+  .header-left { display: flex; align-items: center; gap: 16px; }
+  .header-icon { width: 56px; height: 56px; border-radius: 12px; background: #B3D9F5; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .header-icon svg { width: 30px; height: 30px; }
+  .eyebrow { font-size: 13px; color: #5F5E5A; margin-bottom: 4px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0; }
+  .controls-area { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .upload-label { display: inline-flex; align-items: center; gap: 8px; background: #534AB7; color: #fff; font-size: 13px; font-weight: 500; padding: 10px 18px; border-radius: 8px; cursor: pointer; transition: opacity 0.15s; }
+  .upload-label:hover { opacity: 0.88; }
+  .upload-status { font-size: 12px; color: #5F5E5A; }
+  input[type="file"] { display: none; }
+  select { font-size: 13px; padding: 9px 14px; border: 1px solid #D3D1C7; border-radius: 8px; background: #fff; color: #2C2C2A; }
+  .dashboard-title { text-align: center; font-size: 22px; font-weight: 700; letter-spacing: 0.06em; margin: 0 0 20px; }
+
+  /* Sección KPI con título de categoría */
+  .section-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #5F5E5A; margin: 20px 0 10px; padding-left: 2px; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 8px; }
+
+  .kpi-card { border-radius: 12px; padding: 16px 18px; border: 0.5px solid #D3D1C7; position: relative; }
+  .kpi-card.liquidez      { background: #F5CFB3; }
+  .kpi-card.rentabilidad  { background: #D9F5B3; }
+  .kpi-card.eficiencia    { background: #B3D9F5; }
+  .kpi-card.endeudamiento { background: #CEB3F5; }
+  .kpi-label { font-size: 12px; font-weight: 500; margin-bottom: 6px; color: #44413a; line-height: 1.3; min-height: 30px; }
+  .kpi-value { font-size: 22px; font-weight: 700; line-height: 1.1; }
+  .kpi-prev  { font-size: 11px; color: #6a6a65; margin-top: 3px; }
+  .kpi-ref   { font-size: 10px; color: #5F5E5A; margin-top: 4px; }
+  .kpi-tag   { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px; margin-top: 6px; }
+  .kpi-tag.ok   { background: #c3eaab; color: #1B5C0A; }
+  .kpi-tag.warn { background: #FDE9C3; color: #7A4500; }
+  .kpi-tag.bad  { background: #FAD4D4; color: #7A0A0A; }
+
+  /* Charts */
+  .charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 24px; margin-bottom: 24px; }
+  @media (max-width: 800px) { .charts-grid { grid-template-columns: 1fr; } }
+  .chart-card { background: #fff; border: 0.5px solid #D3D1C7; border-radius: 12px; padding: 20px; }
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-title { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
+  .chart-wrap  { position: relative; width: 100%; height: 260px; }
+
+  /* Tabla */
+  .ratio-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  .ratio-table th, .ratio-table td { padding: 9px 12px; border-bottom: 1px solid #EEEDE6; text-align: right; }
+  .ratio-table th:first-child, .ratio-table td:first-child { text-align: left; }
+  .ratio-table th { font-size: 12px; color: #5F5E5A; text-transform: uppercase; letter-spacing: 0.03em; font-weight: 600; }
+  .ratio-table tr:last-child td { border-bottom: none; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
+  .tag.ok   { background: #D4F0C0; color: #1B5C0A; }
+  .tag.warn { background: #FDE9C3; color: #7A4500; }
+  .tag.bad  { background: #FAD4D4; color: #7A0A0A; }
+
+  .data-badge { display: inline-flex; align-items: center; gap: 6px; background: #D4F0C0; color: #1B5C0A; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px; }
+  footer { text-align: center; font-size: 12px; color: #888780; margin-top: 16px; padding-bottom: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="header-left">
+      <div class="header-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#185FA5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+        </svg>
+      </div>
+      <div>
+        <div class="eyebrow">Reporte automatizado</div>
+        <h1>Análisis de los Ratios Financieros</h1>
+      </div>
+    </div>
+    <div class="controls-area">
+      <span class="data-badge" id="dataBadge" style="display:none;">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        Datos incluidos
+      </span>
+      <select id="yearSelect" style="display:none;"></select>
+      <label class="upload-label" for="fileInput">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        Cargar otro archivo Excel
+      </label>
+      <input type="file" id="fileInput" accept=".xlsx,.xls"/>
+      <span class="upload-status" id="uploadStatus"></span>
+    </div>
+  </header>
+
+  <div class="dashboard-title">DASHBOARD DE ANALISIS DE RATIOS FINANCIEROS</div>
+
+  <!-- KPI Cards por categoría -->
+  <div class="section-label">Liquidez</div>
+  <div class="kpi-grid" id="kpiLiquidez"></div>
+
+  <div class="section-label">Rentabilidad</div>
+  <div class="kpi-grid" id="kpiRentabilidad"></div>
+
+  <div class="section-label">Eficiencia y Gestión</div>
+  <div class="kpi-grid" id="kpiEficiencia"></div>
+
+  <div class="section-label">Endeudamiento</div>
+  <div class="kpi-grid" id="kpiEndeudamiento"></div>
+
+  <!-- Gráficos -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Liquidez</div>
+      <div class="chart-wrap"><canvas id="chartLiquidez"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Rentabilidad (%)</div>
+      <div class="chart-wrap"><canvas id="chartRentabilidad"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Eficiencia y Gestión</div>
+      <div class="chart-wrap"><canvas id="chartEficiencia"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Endeudamiento y Cobertura</div>
+      <div class="chart-wrap"><canvas id="chartEndeudamiento"></canvas></div>
+    </div>
+    <div class="chart-card full">
+      <div class="chart-title">Comparativo 2024 vs 2023 — todos los ratios numéricos</div>
+      <div class="chart-wrap" style="height:320px;"><canvas id="chartComparativo"></canvas></div>
+    </div>
+    <div class="chart-card full">
+      <div class="chart-title">Tabla completa de ratios</div>
+      <div id="tablaRatios"></div>
+    </div>
+  </div>
+
+  <footer>Dashboard de Ratios Financieros — datos cargados automáticamente. Puedes reemplazarlos con tu propio archivo Excel.</footer>
+</div>
+
+<script>
+const CATEGORIAS = {
+  liquidez:      ['Liquidez Corriente','Prueba Ácida','Liquidez Absoluta'],
+  rentabilidad:  ['Margen Bruto (%)','Margen Operativo (%)','Margen Neto (%)','ROA (%)','ROE (%)'],
+  eficiencia:    ['Rotación de Activos','Rotación de Inventarios','Plazo Promedio de Cobro','Plazo Promedio de Pago'],
+  endeudamiento: ['Razón de Endeudamiento','Apalancamiento Total','Cobertura de Intereses'],
+};
+
+const DATOS_EMBEBIDOS = {
+  years: ['2024','2023'],
+  ratios: [
+    { name:'Liquidez Corriente',       formula:'Activo Corriente / Pasivo Corriente',                 values:{'2024':1.07,   '2023':1.20  }, ref:'1,5 - 2,0'    },
+    { name:'Prueba Ácida',             formula:'(Activo Corriente - Inventarios) / Pasivo Corriente', values:{'2024':1.01,   '2023':1.12  }, ref:'≥ 1,0'        },
+    { name:'Liquidez Absoluta',        formula:'Efectivo / Pasivo Corriente',                         values:{'2024':0.16,   '2023':0.15  }, ref:'0,1 - 0,3'    },
+    { name:'Margen Bruto (%)',         formula:'Utilidad Bruta / Ventas ×100',                        values:{'2024':-36.19, '2023':-37.15 }, ref:'15% - 30%'    },
+    { name:'Margen Operativo (%)',     formula:'EBIT / Ventas ×100',                                  values:{'2024':0.017,  '2023':0.009 }, ref:'>8%'          },
+    { name:'Margen Neto (%)',          formula:'Utilidad Neta / Ventas ×100',                         values:{'2024':0.035,  '2023':0.012 }, ref:'>8%'          },
+    { name:'ROA (%)',                  formula:'Utilidad Neta / Activos ×100',                        values:{'2024':0.011,  '2023':0.004 }, ref:'>5%'          },
+    { name:'ROE (%)',                  formula:'Utilidad Neta / Patrimonio ×100',                     values:{'2024':0.020,  '2023':0.007 }, ref:'>10%'         },
+    { name:'Rotación de Activos',      formula:'Ventas / Activos Totales',                            values:{'2024':0.31,   '2023':0.36  }, ref:'>1,0'         },
+    { name:'Rotación de Inventarios',  formula:'Costo de Ventas / Inventario Promedio',               values:{'2024':19.95,  '2023':21.49 }, ref:'>12'          },
+    { name:'Plazo Promedio de Cobro',  formula:'CxC / (Ventas/365)',                                  values:{'2024':'112 días','2023':'119 días'}, ref:'30-60 días' },
+    { name:'Plazo Promedio de Pago',   formula:'CxP / (Costo Ventas/365)',                            values:{'2024':'64 días', '2023':'49 días' }, ref:'30-60 días' },
+    { name:'Razón de Endeudamiento',   formula:'Pasivo Total / Activo Total',                         values:{'2024':0.46,   '2023':0.40  }, ref:'<0,60'        },
+    { name:'Apalancamiento Total',     formula:'Activo Total / Patrimonio',                           values:{'2024':1.86,   '2023':1.67  }, ref:'<2,5'         },
+    { name:'Cobertura de Intereses',   formula:'EBIT / Gastos Financieros',                           values:{'2024':6.52,   '2023':4.25  }, ref:'≥2,0'         },
+  ]
+};
+
+let charts = {};
+let dashData = null;
+
+function destroyCharts() { Object.values(charts).forEach(c => c && c.destroy()); charts = {}; }
+
+function fmtVal(v) {
+  if (v === null || v === undefined) return '—';
+  if (typeof v === 'string') return v;
+  if (Math.abs(v) < 10) return v.toFixed(2);
+  return Math.round(v).toLocaleString('es-BO');
+}
+
+function parseExcel(ws) {
+  const rows = XLSX.utils.sheet_to_json(ws, { header:1, raw:true });
+  const header = rows[0];
+  const years = []; let refCol = -1;
+  for (let c = 2; c < header.length; c++) {
+    const h = String(header[c]||'').trim();
+    if (h.toLowerCase().includes('ref')||h.toLowerCase().includes('óptima')||h.toLowerCase().includes('optima')) { refCol=c; break; }
+    if (h!=='') years.push({ col:c, label:h });
+  }
+  const ratios = [];
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r]; if (!row||!row[0]) continue;
+    const values = {}; years.forEach(y => { const v=row[y.col]; values[y.label]=(v!==undefined&&v!==null&&v!=='')?v:null; });
+    ratios.push({ name:String(row[0]).trim(), formula:String(row[1]||'').trim(), values, ref:refCol>=0?String(row[refCol]||'').trim():'' });
+  }
+  return { years: years.map(y=>y.label), ratios };
+}
+
+function getCat(name) {
+  for (const [cat,list] of Object.entries(CATEGORIAS)) {
+    if (list.some(n=>name.toLowerCase().includes(n.toLowerCase())||n.toLowerCase().includes(name.toLowerCase()))) return cat;
+  }
+  return 'otros';
+}
+
+function numericVal(v) {
+  if (v===null||v===undefined) return null;
+  if (typeof v==='number') return v;
+  const n = parseFloat(String(v).replace(/[^0-9.\-]/g,''));
+  return isNaN(n)?null:n;
+}
+
+function evalTag(name, val) {
+  if (val===null) return '';
+  const n = name.toLowerCase();
+  if (n.includes('endeudamiento'))        return val<0.6?'ok':val<0.8?'warn':'bad';
+  if (n.includes('cobertura'))            return val>=2?'ok':val>=1?'warn':'bad';
+  if (n.includes('apalancamiento'))       return val<2.5?'ok':val<3.5?'warn':'bad';
+  if (n.includes('liquidez corriente'))   return val>=1.5?'ok':val>=1?'warn':'bad';
+  if (n.includes('prueba'))              return val>=1?'ok':val>=0.8?'warn':'bad';
+  if (n.includes('liquidez absoluta'))   return val>=0.1&&val<=0.3?'ok':'warn';
+  if (n.includes('roe')||n.includes('roa')) return val>=0.05?'ok':val>0?'warn':'bad';
+  if (n.includes('margen bruto'))        return val>=15?'ok':val>=0?'warn':'bad';
+  if (n.includes('margen operativo')||n.includes('margen neto')) return val>=0.08?'ok':val>0?'warn':'bad';
+  if (n.includes('rotación de activos')) return val>=1?'ok':val>=0.5?'warn':'bad';
+  if (n.includes('rotación de inventarios')) return val>=12?'ok':val>=6?'warn':'bad';
+  if (n.includes('cobro'))               return val<=60?'ok':val<=90?'warn':'bad';
+  if (n.includes('pago'))                return val>=30&&val<=60?'ok':'warn';
+  return '';
+}
+
+const C24 = { liquidez:'#E8944A', rentabilidad:'#7DB84A', eficiencia:'#3A8FCC', endeudamiento:'#9B5FD4' };
+const C23 = { liquidez:'#F5CFB3', rentabilidad:'#D9F5B3', eficiencia:'#B3D9F5', endeudamiento:'#CEB3F5' };
+
+function renderKPICards(bycat, yr, prevYr) {
+  const sections = [
+    { cat:'liquidez',      id:'kpiLiquidez'      },
+    { cat:'rentabilidad',  id:'kpiRentabilidad'  },
+    { cat:'eficiencia',    id:'kpiEficiencia'    },
+    { cat:'endeudamiento', id:'kpiEndeudamiento' },
+  ];
+  sections.forEach(({ cat, id }) => {
+    const container = document.getElementById(id);
+    container.innerHTML = '';
+    bycat[cat].forEach(r => {
+      const v    = r.values[yr];
+      const vNum = numericVal(v);
+      const vPrev = prevYr ? numericVal(r.values[prevYr]) : null;
+      let varHTML = '';
+      if (vNum !== null && vPrev !== null && vPrev !== 0) {
+        const p = ((vNum - vPrev) / Math.abs(vPrev)) * 100;
+        const sign = p >= 0 ? '▲' : '▼';
+        const color = p >= 0 ? '#1B6B38' : '#8B1A1A';
+        varHTML = '<div class="kpi-prev" style="color:'+color+';">'+sign+' '+Math.abs(p).toFixed(1)+'% vs '+prevYr+'</div>';
+      }
+      const tag = evalTag(r.name, vNum);
+      const tagLabel = tag==='ok'?'Óptimo':tag==='warn'?'Precaución':tag==='bad'?'Alerta':'';
+      const tagHTML = tag ? '<span class="kpi-tag '+tag+'">'+tagLabel+'</span>' : '';
+      const card = document.createElement('div');
+      card.className = 'kpi-card '+cat;
+      card.innerHTML =
+        '<div class="kpi-label">'+r.name+'</div>'+
+        '<div class="kpi-value">'+fmtVal(v)+'</div>'+
+        varHTML+
+        '<div class="kpi-ref">'+(r.ref?'Ref: '+r.ref:'')+'</div>'+
+        tagHTML;
+      container.appendChild(card);
+    });
+  });
+}
+
+function renderDashboard(data, year) {
+  destroyCharts();
+  const { ratios, years } = data;
+  const yr = year || years[0];
+  const prevYr = years[1] || null;
+
+  const bycat = { liquidez:[], rentabilidad:[], eficiencia:[], endeudamiento:[], otros:[] };
+  ratios.forEach(r => { bycat[getCat(r.name)].push(r); });
+
+  renderKPICards(bycat, yr, prevYr);
+
+  function catChart(id, cat) {
+    const items = bycat[cat].filter(r => numericVal(r.values[yr]) !== null);
+    if (!items.length) return;
+    const ds = [{ label:yr, data:items.map(r=>numericVal(r.values[yr])), backgroundColor:C24[cat] }];
+    if (prevYr) ds.push({ label:prevYr, data:items.map(r=>numericVal(r.values[prevYr])), backgroundColor:C23[cat] });
+    charts[cat] = new Chart(document.getElementById(id), {
+      type:'bar', data:{ labels:items.map(r=>r.name), datasets:ds },
+      options:{ responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{ display:ds.length>1, position:'top', labels:{font:{size:11}} } },
+        scales:{ x:{ticks:{autoSkip:false,maxRotation:45,font:{size:10}}}, y:{ticks:{font:{size:10}}} } }
+    });
+  }
+  catChart('chartLiquidez','liquidez');
+  catChart('chartRentabilidad','rentabilidad');
+  catChart('chartEficiencia','eficiencia');
+  catChart('chartEndeudamiento','endeudamiento');
+
+  const allNum = ratios.filter(r => typeof r.values[yr]==='number');
+  const cds = [{ label:yr, data:allNum.map(r=>numericVal(r.values[yr])), backgroundColor:'#88CEA3' }];
+  if (prevYr) cds.push({ label:prevYr, data:allNum.map(r=>numericVal(r.values[prevYr])), backgroundColor:'#CE88B3' });
+  charts.comp = new Chart(document.getElementById('chartComparativo'), {
+    type:'bar', data:{ labels:allNum.map(r=>r.name), datasets:cds },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ display:true, position:'top', labels:{font:{size:11}} } },
+      scales:{ x:{ticks:{autoSkip:false,maxRotation:55,font:{size:10}}}, y:{ticks:{font:{size:10}}} } }
+  });
+
+  let html = '<table class="ratio-table"><thead><tr><th>Indicador</th><th>'+yr+'</th>';
+  if (prevYr) html += '<th>'+prevYr+'</th><th>Var. %</th>';
+  html += '<th>Ref. Óptima</th><th>Estado</th></tr></thead><tbody>';
+  [['liquidez','LIQUIDEZ'],['rentabilidad','RENTABILIDAD'],['eficiencia','EFICIENCIA Y GESTIÓN'],['endeudamiento','ENDEUDAMIENTO']].forEach(([key,label]) => {
+    if (!bycat[key].length) return;
+    html += '<tr style="background:#F4F1EA;"><td colspan="'+(prevYr?6:4)+'" style="font-weight:600;font-size:12px;letter-spacing:0.04em;color:#5F5E5A;padding:10px 12px;">'+label+'</td></tr>';
+    bycat[key].forEach(r => {
+      const v=r.values[yr]; const vNum=numericVal(v); const vPrev=prevYr?numericVal(r.values[prevYr]):null;
+      let varPct='—';
+      if (vNum!==null&&vPrev!==null&&vPrev!==0) { const p=((vNum-vPrev)/Math.abs(vPrev))*100; varPct=(p>=0?'+':'')+p.toFixed(1)+'%'; }
+      const tag=evalTag(r.name,vNum);
+      const tagLabel=tag==='ok'?'Óptimo':tag==='warn'?'Precaución':tag==='bad'?'Alerta':'—';
+      const vc=varPct.startsWith('+')?'#1B6B38':varPct.startsWith('-')?'#8B1A1A':'#5F5E5A';
+      html+='<tr><td>'+r.name+'</td><td><strong>'+fmtVal(v)+'</strong></td>';
+      if (prevYr) html+='<td>'+fmtVal(r.values[prevYr])+'</td><td style="color:'+vc+';font-weight:500;">'+varPct+'</td>';
+      html+='<td style="color:#5F5E5A;">'+(r.ref||'—')+'</td><td>'+(tag?'<span class="tag '+tag+'">'+tagLabel+'</span>':'—')+'</td></tr>';
+    });
+  });
+  html += '</tbody></table>';
+  document.getElementById('tablaRatios').innerHTML = html;
+}
+
+function populateYearSelect(years) {
+  const sel=document.getElementById('yearSelect'); sel.innerHTML='';
+  years.forEach(y=>{ const o=document.createElement('option'); o.value=y; o.textContent=y; sel.appendChild(o); });
+}
+
+document.getElementById('yearSelect').addEventListener('change', function() {
+  if (dashData) renderDashboard(dashData, this.value);
+});
+
+document.getElementById('fileInput').addEventListener('change', function(e) {
+  const file=e.target.files[0]; if (!file) return;
+  const reader=new FileReader();
+  reader.onload=function(evt) {
+    try {
+      const wb=XLSX.read(evt.target.result,{type:'array'});
+      const parsed=parseExcel(wb.Sheets[wb.SheetNames[0]]);
+      if (!parsed.ratios.length) { document.getElementById('uploadStatus').textContent='No se encontraron datos.'; return; }
+      dashData=parsed;
+      document.getElementById('dataBadge').style.display='none';
+      document.getElementById('yearSelect').style.display='';
+      populateYearSelect(parsed.years);
+      renderDashboard(parsed,parsed.years[0]);
+      document.getElementById('uploadStatus').textContent='✓ '+file.name;
+    } catch(err) { document.getElementById('uploadStatus').textContent='Error: '+err.message; }
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+window.addEventListener('load', function() {
+  dashData=DATOS_EMBEBIDOS;
+  document.getElementById('dataBadge').style.display='inline-flex';
+  document.getElementById('yearSelect').style.display='';
+  populateYearSelect(DATOS_EMBEBIDOS.years);
+  renderDashboard(DATOS_EMBEBIDOS,DATOS_EMBEBIDOS.years[0]);
+});
+</script>
+</body>
+</html>
